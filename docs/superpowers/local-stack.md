@@ -105,22 +105,13 @@ backdate the season first:
 update public.seasons set last_scored_on = '2020-01-01' where id = '<season-id>';
 ```
 
-## Serving the signup edge function
+## Signing up locally
 
-```bash
-supabase functions serve test-signup
-```
-
-Serves `supabase/functions/test-signup` against the local stack (reads env
-vars from `supabase/functions/.env` if present, otherwise inherits the
-running stack's local Postgres/API connection).
-
-The stack already runs an edge runtime container, so `test-signup` is
-reachable at `http://127.0.0.1:55321/functions/v1/test-signup` without the
-command above. That container caches function modules: after editing
-`supabase/functions/test-signup/index.ts`, run
-`docker restart supabase_edge_runtime_HomeTerritory`. `supabase db reset` does
-not restart it.
+The app signs players up straight through Supabase Auth. The local stack has
+email confirmation off, so a new account is signed in immediately; password
+reset emails land in the local mail catcher (`supabase status` prints its URL).
+Run `NEXT_PUBLIC_PLAYTEST_TOOLS=1 npm run dev` to get the playtest league
+option, the fast-forward button and the action refill.
 
 ## Exporting test env vars
 

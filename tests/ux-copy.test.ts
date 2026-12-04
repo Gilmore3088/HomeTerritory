@@ -33,7 +33,7 @@ test("a timed-out failure reads as time running out, not a wrong answer", () => 
 test("non-timeout statuses keep their own copy", () => {
   assert.equal(resultCopy({ status: "contested", timedOut: false }).title, "Challenge issued");
   assert.equal(resultCopy({ status: "completed", timedOut: false }).title, "Territory secured");
-  assert.equal(resultCopy({ status: "failed", timedOut: false }).title, "Operation failed");
+  assert.equal(resultCopy({ status: "failed", timedOut: false }).title, "Missed");
   assert.equal(resultCopy({ status: "void", timedOut: false }).title, "No harm done");
 });
 
@@ -65,4 +65,26 @@ test("blockedReason is null when the action is playable, and fortify ignores bor
   assert.equal(blockedReason({ hasAction: true, actionsRemaining: 2, contested: false, canTarget: true, kind: "attack" }), null);
   assert.equal(blockedReason({ hasAction: true, actionsRemaining: 1, contested: false, canTarget: false, kind: "fortify" }), null);
   assert.equal(blockedReason({ hasAction: false, actionsRemaining: 0, contested: true, canTarget: false }), null);
+});
+
+test("result titles speak to the action that was played", () => {
+  assert.equal(resultCopy({ status: "completed", timedOut: false, action: "defend" }).title, "Line held");
+  assert.equal(resultCopy({ status: "failed", timedOut: false, action: "defend" }).title, "State lost");
+  assert.equal(resultCopy({ status: "failed", timedOut: false, action: "attack" }).title, "Attack repelled");
+  assert.equal(resultCopy({ status: "completed", timedOut: false, action: "fortify" }).title, "Garrison raised");
+});
+
+test("authErrorCopy turns provider errors into something a player can act on", async () => {
+  const { authErrorCopy } = await import("../lib/ux-copy.ts");
+  assert.match(authErrorCopy("Invalid login credentials"), /email|password/i);
+  assert.match(authErrorCopy("User already registered"), /sign in/i);
+  assert.ok(authErrorCopy("something nobody anticipated").length > 0);
+});
+
+test("seasonDayLabel and refreshCopy describe the league calendar", async () => {
+  const { seasonDayLabel, refreshCopy } = await import("../lib/ux-copy.ts");
+  assert.match(seasonDayLabel(3, 14), /3/);
+  assert.match(seasonDayLabel(3, 14), /14/);
+  assert.ok(refreshCopy("America/Chicago").length > 0);
+  assert.ok(refreshCopy(undefined).length > 0);
 });

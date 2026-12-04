@@ -55,6 +55,11 @@ export interface Snapshot {
     sports: string[];
     status: string;
     test_mode?: boolean;
+    season_length?: number;
+    timezone?: string;
+    difficulty?: string;
+    opening_mode?: string;
+    board_scope?: string;
   };
   season: null | {
     id: string;
@@ -66,6 +71,7 @@ export interface Snapshot {
     current_turn_name?: string | null;
     turn_number?: number;
     turn_started_at?: string;
+    recap?: SeasonRecap | null;
   };
   members: Member[];
   territories: Territory[];
@@ -74,6 +80,11 @@ export interface Snapshot {
   activity: FeedRow[];
   actions_remaining: number;
   is_my_turn?: boolean;
+}
+export interface SeasonRecap {
+  winner?: { user_id: string; display_name: string; score: number } | null;
+  most_states?: { user_id: string; display_name: string; states: number } | null;
+  ended_at?: string;
 }
 export interface Question {
   attempt_id: string;
@@ -84,6 +95,7 @@ export interface Question {
   sport: string;
   link_type: string;
   expires_at: string;
+  time_limit?: number;
 }
 export interface ActiveOperation {
   session_id: string;

@@ -11,5 +11,4 @@ coverage
 AGENTS.md
 CLAUDE.md
 tsconfig.tsbuildinfo
-package-lock.json
 .superpowers/

@@ -22,7 +22,7 @@ groups-ready gate), league options + timezone exposed, the game-day
 fast-forward (`groups.day_offset`), region-bonus and exhaustion-fallback
 fixes, the v1 grant revoke, question reactivation, PWA wiring, web-push
 defense alerts, a diversified 550-question `starter_seed_v2` bank, DB+smoke
-suites in CI, and scoped `test-signup` CORS. `IMPLEMENTATION_STATUS.md` has
+suites in CI. The 2026-12-04 production-readiness pass (real leagues, self-serve accounts, invite links, season end and rematch) and the launch runbook are in `docs/LAUNCH.md`. `IMPLEMENTATION_STATUS.md` has
 the full list; the balance ruling (defense was already free — legibility
 fixed, not the economy) is recorded there too. The sections below are the
 pre-wave history.

@@ -1,53 +1,86 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { edgeErrorMessage } from "@/lib/game-format";
 import { PATHS } from "@/lib/game-constants";
+import { pendingInvite } from "@/lib/invite";
+import { authErrorCopy } from "@/lib/ux-copy";
 import styles from "./territory-game-v2.module.css";
+import extra from "./production.module.css";
 
 const supabase = createClient();
 
+type Mode = "signin" | "signup" | "forgot";
+
 export default function AuthStage({ notify }: { notify: (text: string, error?: boolean) => void }) {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  // An invite link lands here signed-out; a new player is far more likely
+  // than a returning one, so open on account creation.
+  const [invited] = useState(() => (typeof window === "undefined" ? null : pendingInvite()));
+  const [mode, setMode] = useState<Mode>(invited ? "signup" : "signin");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function switchMode(next: Mode) {
+    setMode(next);
+    setNotice(null);
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
+    setNotice(null);
+    const address = email.trim().toLowerCase();
+
     if (mode === "signin") {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email: address, password });
       setBusy(false);
-      if (error) notify(error.message, true);
+      if (error) notify(authErrorCopy(error.message), true);
       return;
     }
 
-    const { data, error } = await supabase.functions.invoke("test-signup", {
-      body: { displayName, email, password, inviteCode },
+    if (mode === "forgot") {
+      const { error } = await supabase.auth.resetPasswordForEmail(address, {
+        redirectTo: `${window.location.origin}/?reset=1`,
+      });
+      setBusy(false);
+      if (error) notify(authErrorCopy(error.message), true);
+      // The same line whether or not the address has an account, so this
+      // form cannot be used to find out who plays.
+      else setNotice("If that address has an account, a reset link is on its way. Open it on this device.");
+      return;
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email: address,
+      password,
+      options: {
+        data: { display_name: displayName.trim() },
+        emailRedirectTo: window.location.origin,
+      },
     });
-    if (error) {
-      setBusy(false);
-      notify(await edgeErrorMessage(error), true);
-      return;
-    }
-    const payload = data as { ok?: boolean; error?: string; message?: string };
-    if (!payload.ok) {
-      setBusy(false);
-      notify(payload.error ?? "Account creation failed.", true);
-      return;
-    }
-    const signIn = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
-    if (signIn.error) {
-      notify(`Account created, but sign-in failed: ${signIn.error.message}`, true);
+    if (error) {
+      notify(authErrorCopy(error.message), true);
       return;
     }
-    notify(payload.message ?? "Account created and joined.");
+    // With email confirmation on, Supabase answers a duplicate address with
+    // a user that has no identities instead of an error.
+    if (data.user && data.user.identities && data.user.identities.length === 0) {
+      notify("An account with that email already exists. Sign in instead.", true);
+      switchMode("signin");
+      return;
+    }
+    if (!data.session) {
+      setNotice("Check your email for a confirmation link, then come back and sign in.");
+      setMode("signin");
+    }
   }
+
+  const title = mode === "signin" ? "Enter the map" : mode === "signup" ? "Create account" : "Send reset link";
 
   return (
     <main className={styles.authPage}>
@@ -65,22 +98,63 @@ export default function AuthStage({ notify }: { notify: (text: string, error?: b
         <p>Claim states, defend borders and settle which friend actually knows sports.</p>
       </section>
       <section className={styles.authPanel}>
-        <div className={styles.segmented}>
-          <button className={mode === "signin" ? styles.segmentActive : ""} onClick={() => setMode("signin")}>Sign in</button>
-          <button className={mode === "signup" ? styles.segmentActive : ""} onClick={() => setMode("signup")}>Join playtest</button>
-        </div>
+        {invited && <div className={extra.inviteBanner}><strong>You&rsquo;re invited.</strong> Create an account or sign in and you&rsquo;ll join the league automatically.</div>}
+        {mode !== "forgot" && (
+          <div className={styles.segmented}>
+            <button type="button" className={mode === "signin" ? styles.segmentActive : ""} onClick={() => switchMode("signin")}>Sign in</button>
+            <button type="button" className={mode === "signup" ? styles.segmentActive : ""} onClick={() => switchMode("signup")}>Create account</button>
+          </div>
+        )}
         <form onSubmit={submit} className={styles.form}>
+          {mode === "forgot" && <p className={extra.formLede}>Enter the email you signed up with and we&rsquo;ll send a link to choose a new password.</p>}
           {mode === "signup" && (
-            <>
-              <label><span>Display name</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="nickname" required /></label>
-              <label><span>League invite code</span><input value={inviteCode} onChange={(event) => setInviteCode(event.target.value.toUpperCase())} maxLength={8} placeholder="9BCDF13C" required /></label>
-            </>
+            <label><span>Display name</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="nickname" minLength={2} maxLength={24} placeholder="What your friends call you" required /></label>
           )}
-          <label><span>Email</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required /></label>
-          <label><span>Password</span><input type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "signin" ? "current-password" : "new-password"} required /></label>
-          {mode === "signup" && <div className={styles.confirmNote}><strong>No confirmation email.</strong> A valid playtest code creates a confirmed account and joins the league immediately.</div>}
-          <button className={styles.primaryButton} disabled={busy}>{busy ? "Working…" : mode === "signin" ? "Enter the map" : "Create account and join"}</button>
+          <label><span>Email</span><input type="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required /></label>
+          {mode !== "forgot" && (
+            <label><span>Password</span><input type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "signin" ? "current-password" : "new-password"} placeholder={mode === "signup" ? "At least 8 characters" : undefined} required /></label>
+          )}
+          {notice && <div className={styles.confirmNote} role="status">{notice}</div>}
+          <button className={styles.primaryButton} disabled={busy}>{busy ? "Working…" : title}</button>
         </form>
+        <div className={extra.authLinks}>
+          {mode === "signin" && <button type="button" className={styles.textButton} onClick={() => switchMode("forgot")}>Forgot password?</button>}
+          {mode === "forgot" && <button type="button" className={styles.textButton} onClick={() => switchMode("signin")}>Back to sign in</button>}
+          {mode === "signup" && <span className={extra.legalNote}>By creating an account you agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy notice</Link>.</span>}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+/** Shown after a reset link signs the player in: choose the new password. */
+export function NewPasswordStage({ onDone, notify }: { onDone: () => void; notify: (text: string, error?: boolean) => void }) {
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setBusy(false);
+    if (error) {
+      notify(authErrorCopy(error.message), true);
+      return;
+    }
+    notify("Password updated.");
+    onDone();
+  }
+
+  return (
+    <main className={styles.entryPage}>
+      <section className={styles.entryPanel}>
+        <div className={styles.logoLine}><div className={styles.logoMarkSmall}>T</div><strong>Territory</strong></div>
+        <h1>Choose a new password.</h1>
+        <form onSubmit={submit} className={styles.form}>
+          <label><span>New password</span><input type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" placeholder="At least 8 characters" required autoFocus /></label>
+          <button className={styles.primaryButton} disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
+        </form>
+        <button type="button" className={styles.textButton} onClick={onDone}>Skip for now</button>
       </section>
     </main>
   );

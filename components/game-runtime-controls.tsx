@@ -3,18 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useGameData } from "@/hooks/game-data-context";
-import PushAlertsButton from "@/components/push-alerts";
+import { PLAYTEST_TOOLS } from "@/lib/flags";
 import styles from "./game-runtime-controls.module.css";
 
 const supabase = createClient();
-const DEFAULT_REPORT_REASON = "The question may be inaccurate, ambiguous, duplicated, or mismatched to its difficulty.";
 
 export default function GameRuntimeControls() {
-  const { session, snapshot, operation, loadSnapshot, advanceGroupDay, notify } = useGameData();
-  const [busy, setBusy] = useState<"turn" | "logout" | "report" | null>(null);
+  const { session, snapshot, operation, loadSnapshot, advanceGroupDay } = useGameData();
+  const [busy, setBusy] = useState<"turn" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState(DEFAULT_REPORT_REASON);
   const messageTimer = useRef<number | null>(null);
 
   const isCommissioner = Boolean(snapshot && snapshot.group.commissioner_id === snapshot.current_user_id);
@@ -77,82 +74,14 @@ export default function GameRuntimeControls() {
     await loadSnapshot();
   }
 
-  async function submitReport() {
-    if (!state?.activeAttemptId || busy) return;
-    setBusy("report");
-    const { data, error } = await supabase.rpc("report_question", {
-      p_attempt_id: state.activeAttemptId,
-      p_reason: reportReason.trim() || "Player reported a possible question problem",
-    });
-    setBusy(null);
-    setReportOpen(false);
-    setReportReason(DEFAULT_REPORT_REASON);
-
-    if (error) {
-      notify(`Could not report question: ${error.message}`, true);
-      return;
-    }
-
-    // A question is only quarantined once three separate players report it, so
-    // report_question is the one that knows which outcome the player just got.
-    notify((data as { message?: string } | null)?.message ?? "Report filed and your move was refunded.");
-    await loadSnapshot();
-  }
-
-  async function logout() {
-    if (busy) return;
-    setBusy("logout");
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      setBusy(null);
-      notify(`Could not log out: ${error.message}`, true);
-      return;
-    }
-    window.location.replace("/");
-  }
-
   if (!session) return null;
 
   return (
     <>
-      <button type="button" className={styles.logout} onClick={logout} disabled={Boolean(busy)}>
-        {busy === "logout" ? "Signing out…" : "Log out"}
-      </button>
-
-      <PushAlertsButton userId={session.user.id} notify={notify} />
-
-      {isCommissioner && snapshot?.season && (
+      {PLAYTEST_TOOLS && isCommissioner && state?.testMode && snapshot?.season?.status === "active" && (
         <button type="button" className={styles.advance} onClick={() => advanceGroupDay()} disabled={Boolean(busy)}>
           Advance the day
         </button>
-      )}
-
-      {state?.activeAttemptId && (
-        <button type="button" className={styles.report} onClick={() => setReportOpen(true)} disabled={Boolean(busy)}>
-          {busy === "report" ? "Reporting…" : "Report question"}
-        </button>
-      )}
-
-      {reportOpen && state?.activeAttemptId && (
-        <div className={styles.reportScrim} onClick={() => setReportOpen(false)}>
-          <section className={styles.reportDialog} role="dialog" aria-modal="true" aria-label="Report this question" onClick={(event) => event.stopPropagation()}>
-            <h2>Report this question</h2>
-            <p>Your move is refunded immediately. Three separate reports quarantine the question for every league.</p>
-            <textarea
-              value={reportReason}
-              onChange={(event) => setReportReason(event.target.value)}
-              rows={4}
-              maxLength={500}
-              autoFocus
-            />
-            <div className={styles.reportActions}>
-              <button type="button" onClick={() => setReportOpen(false)} disabled={busy === "report"}>Keep playing</button>
-              <button type="button" className={styles.reportSubmit} onClick={submitReport} disabled={busy === "report"}>
-                {busy === "report" ? "Reporting…" : "File report"}
-              </button>
-            </div>
-          </section>
-        </div>
       )}
 
       {state?.testMode && !state.activeAttemptId && (

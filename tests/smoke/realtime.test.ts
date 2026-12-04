@@ -20,12 +20,16 @@ function listen(client: SupabaseClient, seasonId: string, seen: Set<string>): Pr
         () => { seen.add(table); },
       );
     }
-    const timer = setTimeout(() => reject(new Error("realtime subscription did not connect in 20s")), 20_000);
-    channel.subscribe((status) => {
-      if (status === "SUBSCRIBED") {
+    const timer = setTimeout(() => reject(new Error("realtime subscription did not connect in 30s")), 30_000);
+    // SUBSCRIBED only means the socket joined; row changes flow once the
+    // server confirms its database listener with a "system" ok message.
+    channel = channel.on("system" as never, {} as never, (message: { status?: string; extension?: string }) => {
+      if (message.extension === "postgres_changes" && message.status === "ok") {
         clearTimeout(timer);
         resolve(async () => { await client.removeChannel(channel); });
       }
+    });
+    channel.subscribe((status) => {
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         clearTimeout(timer);
         reject(new Error(`realtime subscription failed: ${status}`));
@@ -70,11 +74,11 @@ test("a rival's move reaches league members over realtime, and only them", { ski
     assert.equal(claim.error, null);
     await answerUntilResolved(commish, (claim.data as { session_id: string }).session_id);
 
-    const deadline = Date.now() + 15_000;
+    const deadline = Date.now() + 20_000;
     while (Date.now() < deadline && !(memberSaw.has("season_territories") && memberSaw.has("activity_events") && memberSaw.has("player_actions"))) {
       await new Promise((done) => setTimeout(done, 250));
     }
-    assert.ok(memberSaw.has("season_territories"), "the member's map hears the claim");
+    assert.ok(memberSaw.has("season_territories"), `the member's map hears the claim (heard: ${[...memberSaw].join(",") || "nothing"})`);
     assert.ok(memberSaw.has("activity_events"), "the member's feed hears the claim");
     assert.ok(memberSaw.has("player_actions"), "the member hears the spent move");
     assert.equal(outsiderSaw.size, 0, "a player outside the league hears nothing");

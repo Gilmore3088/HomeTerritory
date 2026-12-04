@@ -52,6 +52,7 @@ export default function TerritoryMap({ territories, members, currentUser, select
         <path
           key={state}
           d={PATHS[state]}
+          data-state={state}
           className={styles.statePath}
           fill={fill(state)}
           stroke="rgba(255,255,255,.92)"

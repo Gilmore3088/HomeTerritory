@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { ActiveOperation, GroupRow, ResultState, Snapshot, ToastState } from "@/lib/game-types";
 import { pickActiveGroup } from "@/lib/game-selection";
 import { shouldClearOperation } from "@/lib/turn-reconcile";
+import { clearInvite, inviteFromSearch, pendingInvite, rememberInvite } from "@/lib/invite";
 
 const supabase = createClient();
 
@@ -108,13 +109,32 @@ export function useGameState(session: Session | null): GameState {
   // Both loaders write state only once their RPC has resolved, so each read is
   // started from a local async function: that is what keeps the state writes in
   // a continuation instead of in the effect body itself.
+  // An invite link (/?join=CODE) is remembered before sign-in so it survives
+  // account creation, then redeemed by the first signed-in read.
+  useEffect(() => {
+    const code = inviteFromSearch(window.location.search);
+    if (!code) return;
+    rememberInvite(code);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("join");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }, []);
+
   useEffect(() => {
     if (!session) return;
     async function readGroups() {
-      await loadGroups();
+      const code = pendingInvite();
+      if (!code) {
+        await loadGroups();
+        return;
+      }
+      clearInvite();
+      const { data, error } = await supabase.rpc("join_group", { p_invite_code: code });
+      if (error) notify(`Could not join with that invite: ${error.message}`, true);
+      await loadGroups(error ? null : (data as string));
     }
     void readGroups();
-  }, [session, loadGroups]);
+  }, [session, loadGroups, notify]);
 
   useEffect(() => {
     if (!session || !groupId) return;

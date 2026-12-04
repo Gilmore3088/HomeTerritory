@@ -5,14 +5,14 @@ import type { Session } from "@supabase/supabase-js";
 import { useSupabaseSession } from "@/hooks/use-supabase-session";
 import { useGameState } from "@/hooks/use-game-state";
 
-type GameData = { session: Session | null; authReady: boolean } & ReturnType<typeof useGameState>;
+type GameData = { session: Session | null; authReady: boolean; recovery: boolean; endRecovery: () => void } & ReturnType<typeof useGameState>;
 
 const GameDataContext = createContext<GameData | null>(null);
 
 export function GameDataProvider({ children }: { children: React.ReactNode }) {
-  const { session, authReady } = useSupabaseSession();
+  const { session, authReady, recovery, endRecovery } = useSupabaseSession();
   const game = useGameState(session);
-  return <GameDataContext.Provider value={{ session, authReady, ...game }}>{children}</GameDataContext.Provider>;
+  return <GameDataContext.Provider value={{ session, authReady, recovery, endRecovery, ...game }}>{children}</GameDataContext.Provider>;
 }
 
 export function useGameData(): GameData {

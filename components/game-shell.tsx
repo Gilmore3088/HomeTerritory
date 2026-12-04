@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { dayNumber, timeLeft } from "@/lib/game-format";
 import { isTerritoryActionBlocked } from "@/lib/game-rules";
-import { blockedReason } from "@/lib/ux-copy";
+import { blockedReason, refreshCopy, seasonDayLabel } from "@/lib/ux-copy";
+import { PLAYTEST_TOOLS } from "@/lib/flags";
 import { ADJ, NEUTRAL, STATE_NAMES, memberColor } from "@/lib/game-constants";
 import type { Attack, Member, Snapshot, Territory, View } from "@/lib/game-types";
 import styles from "./territory-game-v2.module.css";
@@ -36,7 +37,10 @@ export default function GameShell({ snapshot, me, view, setView, selected, setSe
   const selectedTerritory = selected ? territoryMap[selected] : null;
   const selectedOwner = selectedTerritory?.owner_id ? memberMap[selectedTerritory.owner_id] : null;
   const pendingDefense = snapshot.attacks.find((attack) => attack.defender_id === snapshot.current_user_id && attack.status === "contested");
-  const homePending = me?.home_state && !me.home_completed;
+  // The opening question only exists while the home state is still held:
+  // a player overrun before answering it plays on as a landless challenger.
+  const homePending = Boolean(me?.home_state && !me.home_completed && territoryMap[me.home_state]?.owner_id === snapshot.current_user_id);
+  const landless = myStates.length === 0;
   const myScore = snapshot.scores.find((score) => score.user_id === snapshot.current_user_id)?.cumulative_score ?? 0;
   const rivals = snapshot.members.filter((member) => member.user_id !== snapshot.current_user_id && snapshot.territories.some((territory) => territory.owner_id === member.user_id && (territory.adjacent ?? ADJ[territory.id] ?? []).some((neighbor) => territoryMap[neighbor]?.owner_id === snapshot.current_user_id)));
 
@@ -45,7 +49,7 @@ export default function GameShell({ snapshot, me, view, setView, selected, setSe
   // surface: warn the day before it starts and label it while it runs.
   const seasonDay = snapshot.season?.current_day ?? dayNumber(snapshot.season);
   const seasonLength = snapshot.season
-    ? Math.max(1, Math.round((Date.parse(snapshot.season.ends_at) - Date.parse(snapshot.season.started_at)) / 86_400_000))
+    ? snapshot.group.season_length ?? Math.max(1, Math.round((Date.parse(snapshot.season.ends_at) - Date.parse(snapshot.season.started_at)) / 86_400_000))
     : null;
   const twilightStartDay = seasonLength ? Math.max(1, seasonLength - 3) + 1 : null;
   const twilight = seasonLength !== null && twilightStartDay !== null
@@ -68,7 +72,7 @@ export default function GameShell({ snapshot, me, view, setView, selected, setSe
     <>
       <header className={styles.gameHeader}>
         <button className={styles.brandButton} onClick={openLeagues}><span className={styles.logoMarkSmall}>T</span><div><strong>Territory</strong><small>{snapshot.group.name}</small></div></button>
-        <div className={styles.profilePill}><span style={{ background: memberColor(me) }}>{me?.display_name.slice(0, 1).toUpperCase()}</span><div><strong>{me?.display_name}</strong><small>Day {dayNumber(snapshot.season)}</small></div></div>
+        <div className={styles.profilePill}><span style={{ background: memberColor(me) }}>{me?.display_name.slice(0, 1).toUpperCase()}</span><div><strong>{me?.display_name}</strong><small>{seasonDayLabel(dayNumber(snapshot.season), snapshot.group.season_length)}</small></div></div>
       </header>
 
       {view === "map" && (
@@ -87,7 +91,8 @@ export default function GameShell({ snapshot, me, view, setView, selected, setSe
               snapshot={snapshot}
               me={me}
               defense={pendingDefense}
-              homePending={Boolean(homePending)}
+              homePending={homePending}
+              landless={landless}
               busy={busy}
               beginAction={beginAction}
               refill={refill}
@@ -124,11 +129,12 @@ function HudMetric({ value, label, danger }: { value: number; label: string; dan
   return <div className={styles.hudMetric}><strong className={danger ? styles.dangerText : ""}>{value}</strong><span>{label}</span></div>;
 }
 
-function MissionDock({ snapshot, me, defense, homePending, busy, beginAction, refill }: {
+function MissionDock({ snapshot, me, defense, homePending, landless, busy, beginAction, refill }: {
   snapshot: Snapshot;
   me?: Member;
   defense?: Attack;
   homePending: boolean;
+  landless: boolean;
   busy: boolean;
   beginAction: (kind: string, state: string, attackId?: string) => void;
   refill: () => void;
@@ -140,7 +146,10 @@ function MissionDock({ snapshot, me, defense, homePending, busy, beginAction, re
     return <div className={styles.missionDock}><div><span>OPENING MOVE</span><h2>Secure {STATE_NAMES[me.home_state]}</h2><p>Answer once to raise your starting garrison.</p></div><button disabled={busy} onClick={() => beginAction("home", me.home_state!)}>Play question</button></div>;
   }
   if (snapshot.actions_remaining === 0) {
-    return <div className={styles.missionDock}><div><span>ACTIONS SPENT</span><h2>Hold the line</h2><p>Claiming, attacking and fortifying each spend a move; defending is always free. More moves arrive at the daily refresh.</p></div>{snapshot.group.test_mode && <button disabled={busy} onClick={refill}>Refill test actions</button>}</div>;
+    return <div className={styles.missionDock}><div><span>ACTIONS SPENT</span><h2>Hold the line</h2><p>Claiming, attacking and fortifying each spend a move; defending is always free. {refreshCopy(snapshot.group.timezone)}</p></div>{PLAYTEST_TOOLS && snapshot.group.test_mode && <button disabled={busy} onClick={refill}>Refill test actions</button>}</div>;
+  }
+  if (landless) {
+    return <div className={styles.missionDock}><div><span>OFF THE MAP</span><h2>Stage a comeback</h2><p>You hold no states, so the whole map is open: tap any state to claim or attack it.</p></div><div className={styles.actionCount}>{snapshot.actions_remaining}<small>left</small></div></div>;
   }
   return <div className={styles.missionDock}><div><span>YOUR MOVE</span><h2>Choose a border state</h2><p>Tap a neighboring state to claim or attack.</p></div><div className={styles.actionCount}>{snapshot.actions_remaining}<small>left</small></div></div>;
 }

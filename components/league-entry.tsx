@@ -4,7 +4,9 @@ import { useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { SPORTS } from "@/lib/game-constants";
+import { PLAYTEST_TOOLS } from "@/lib/flags";
 import styles from "./territory-game-v2.module.css";
+import extra from "./production.module.css";
 
 const supabase = createClient();
 
@@ -27,16 +29,17 @@ function detectTimezone(): string {
   }
 }
 
-export default function LeagueEntry({ user, onCreated, notify }: { user: User; onCreated: (id: string) => void; notify: (text: string, error?: boolean) => void }) {
+export default function LeagueEntry({ user, onCreated, notify, onBack }: { user: User; onCreated: (id: string) => void; notify: (text: string, error?: boolean) => void; onBack?: () => void }) {
   const [tab, setTab] = useState<"join" | "create">("join");
   const [code, setCode] = useState("");
-  const [name, setName] = useState("The Bench Mob");
+  const [name, setName] = useState("");
   const [sports, setSports] = useState<string[]>(SPORTS);
   const [seasonLength, setSeasonLength] = useState(14);
   const [openingMode, setOpeningMode] = useState<"open" | "dealt">("open");
   const [boardScope, setBoardScope] = useState<"fifty" | "lower48">("fifty");
   const [difficulty, setDifficulty] = useState<"casual" | "standard" | "hardcore">("standard");
   const [timezone, setTimezone] = useState(detectTimezone());
+  const [testMode, setTestMode] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const timezones = US_TIMEZONES.some((zone) => zone.id === timezone)
@@ -59,7 +62,7 @@ export default function LeagueEntry({ user, onCreated, notify }: { user: User; o
       p_opening_mode: openingMode,
       p_board_scope: boardScope,
       p_difficulty: difficulty,
-      p_test_mode: true,
+      p_test_mode: PLAYTEST_TOOLS && testMode,
       p_timezone: timezone,
     });
     setBusy(false);
@@ -85,8 +88,8 @@ export default function LeagueEntry({ user, onCreated, notify }: { user: User; o
           </div>
         ) : (
           <div className={styles.form}>
-            <label><span>League name</span><input value={name} onChange={(event) => setName(event.target.value)} /></label>
-            <div className={styles.sportGrid}>{SPORTS.map((sport) => <button key={sport} className={sports.includes(sport) ? styles.sportActive : ""} onClick={() => setSports(sports.includes(sport) ? sports.filter((item) => item !== sport) : [...sports, sport])}>{sport}</button>)}</div>
+            <label><span>League name</span><input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="The Bench Mob" /></label>
+            <div className={styles.sportGrid}>{SPORTS.map((sport) => <button type="button" key={sport} aria-pressed={sports.includes(sport)} className={sports.includes(sport) ? styles.sportActive : ""} onClick={() => setSports(sports.includes(sport) ? sports.filter((item) => item !== sport) : [...sports, sport])}>{sport === "OTH" ? "Other" : sport}</button>)}</div>
             <div className={styles.optionRow}>
               <label><span>Season length</span>
                 <select value={seasonLength} onChange={(event) => setSeasonLength(Number(event.target.value))}>
@@ -120,10 +123,15 @@ export default function LeagueEntry({ user, onCreated, notify }: { user: User; o
                 <option value="hardcore">Hardcore — steals need one more answer</option>
               </select>
             </label>
+            {PLAYTEST_TOOLS && (
+              <label className={extra.checkRow}><input type="checkbox" checked={testMode} onChange={(event) => setTestMode(event.target.checked)} />Playtest league (turn-based, with refill and fast-forward tools)</label>
+            )}
             <button className={styles.primaryButton} disabled={busy || name.trim().length < 2 || !sports.length} onClick={create}>Create league</button>
           </div>
         )}
-        <button className={styles.textButton} onClick={() => supabase.auth.signOut()}>Sign out</button>
+        {onBack
+          ? <button type="button" className={styles.textButton} onClick={onBack}>Back to my league</button>
+          : <button type="button" className={styles.textButton} onClick={() => supabase.auth.signOut()}>Sign out</button>}
       </section>
     </main>
   );

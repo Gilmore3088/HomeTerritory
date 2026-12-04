@@ -18,7 +18,7 @@ function applicationServerKey(base64: string): Uint8Array {
  * configured (no VAPID key) or the browser cannot do it; otherwise a small
  * toggle that subscribes this browser and stores the subscription under RLS.
  */
-export default function PushAlertsButton({ userId, notify }: { userId: string; notify: (text: string, error?: boolean) => void }) {
+export default function PushAlertsButton({ userId, notify, className }: { userId: string; notify: (text: string, error?: boolean) => void; className?: string }) {
   const [status, setStatus] = useState<"unsupported" | "off" | "on" | "denied" | "busy">("unsupported");
 
   useEffect(() => {
@@ -95,11 +95,11 @@ export default function PushAlertsButton({ userId, notify }: { userId: string; n
   return (
     <button
       type="button"
-      className={styles.alerts}
+      className={className ?? styles.alerts}
       onClick={status === "on" ? disable : enable}
       disabled={status === "busy"}
     >
-      {status === "busy" ? "Alerts…" : status === "on" ? "Alerts on" : "Enable alerts"}
+      {status === "busy" ? "Alerts…" : status === "on" ? "Attack alerts: on" : "Turn on attack alerts"}
     </button>
   );
 }

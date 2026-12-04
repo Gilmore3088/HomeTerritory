@@ -36,6 +36,9 @@ export const ALL_STATES = Object.keys(STATE_NAMES).sort((a, b) => STATE_NAMES[a]
 export const MAP_LABELS = ALL_STATES.filter((code) => !["CT", "DE", "MA", "MD", "NH", "NJ", "RI", "VT", "WV"].includes(code));
 export const LEADERS: Record<string, number> = { VT: 132, NH: 158, MA: 184, RI: 210, CT: 236, NJ: 262, DE: 288, MD: 314, WV: 340 };
 export const SPORTS = ["NFL", "CFB", "MLB", "NBA", "CBB", "NHL", "OTH"];
+export const SPORT_LABELS: Record<string, string> = {
+  NFL: "NFL", CFB: "College football", MLB: "MLB", NBA: "NBA", CBB: "College hoops", NHL: "NHL", OTH: "Other sports",
+};
 
 export function memberColor(member?: Pick<Member, "color_index"> | Pick<ScoreRow, "color_index"> | null) {
   return PLAYER_COLORS[member?.color_index ?? 0] ?? PLAYER_COLORS[0];

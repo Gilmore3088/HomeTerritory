@@ -110,6 +110,22 @@ Web-push defense alerts are optional: generate a key pair with
 `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`. Leave them blank to ship without
 push — the in-app alerts button hides itself.
 
+## Play locally in one command
+
+No hosted project, account or keys needed — only Node 22+ and Docker Desktop
+running:
+
+```bash
+npm ci
+npm run play
+```
+
+`npm run play` boots a private database and login service in Docker, wires
+the game to it, and serves it at `http://localhost:3000`. Create an account
+and a league; for an opponent, create a second account in a private window.
+Local play has the playtest tools on (fast-forward a day, refill moves).
+`npm run stack:stop` shuts the database down.
+
 ## Run locally
 
 ```bash

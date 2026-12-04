@@ -2,8 +2,9 @@ name: CI
 
 on:
   pull_request:
+  workflow_dispatch:
+  # Every branch push: work is verified before a pull request exists.
   push:
-    branches: [main]
 
 permissions:
   contents: read

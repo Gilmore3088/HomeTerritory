@@ -24,6 +24,9 @@ P4 strategy/meta, P5 go-live).
 | P5 | Two-device production realtime check is still outstanding. The local stack publishes all four subscribed tables correctly, but RLS-filtered Postgres Changes under a real project's connection limits is a different regime. Flagged for the two-phone pass. | task 7 audit |
 | P1-audit | ~~`npx eslint` crashes repo-wide on any file.~~ **Resolved:** `npm run lint` exits 0 on the current dependency set (verified 2026-08-10); the version-detection incompatibility no longer reproduces. | tests/db/ verification pass (task 6), closed |
 | P2-day-counter | ~~Season-level game-day counter so the commissioner can fast-forward multiple days independent of the wall calendar.~~ **Done 2026-08-10:** `groups.day_offset` shifts `group_local_date`, and `advance_group_day(p_group_id, p_days)` settles the current day first, then advances the calendar itself — scoring, action refresh, fortify windows and season end all follow (`20260810120200`). | P2a foundation closeout (task 8), closed |
+| P5 | Self-serve account deletion (today: by request to the support address; deleting the auth user cascades). | production-readiness pass 2026-12-04 |
+| P5 | Home states can be attacked before their owner has ever opened the app. The client no longer strands such a player (they continue as a landless challenger with the whole map open), but a first-24-hours home shield would be kinder to late joiners. | production-readiness pass 2026-12-04 |
+| P3 | 11 questions per state: with the season-long no-repeat rule a heavily contested state exhausts its bank and falls back to repeats. Bank depth is Phase 1 of `specs/2026-12-03-world-class-trivia-plan.md`. | production-readiness pass 2026-12-04 |
 
 ## Deferred from Task 8 (fix audit findings)
 

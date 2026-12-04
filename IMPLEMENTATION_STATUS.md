@@ -84,32 +84,46 @@ engine — the playtest confusion was the test-mode turn model — so the fix is
 legibility (the dock and turn banner now say defending is free), not an
 economy change.
 
-## Production deployment: pending owner action
+## Production readiness (2026-12-04): complete in code
 
-The pre-Phase-1 schema and game engine (10 migrations, `202607300001` through
-`20260802173100`) are already applied to the production Supabase project
-(`gduvdnpxgdniogmxxlmg`). Phase 1's audit fixes added 12 more migrations
-(`20260803180000` through `20260803181100`, fixing findings 1–11 and 19–21)
-that are tested clean against the local stack but not yet deployed to
-production — that push, plus connecting a Vercel project, environment
-variables, auth URLs, and the cron secret, is owner action still to come.
-Until then there is no public multiplayer URL. Deployment itself (migration
-push, env wiring, auth URL configuration, cron, PWA installability) is Phase 5
-of the roadmap in `docs/superpowers/specs/2026-08-03-stabilize-phase-design.md`
-and follows Phases 2–4 (mobile UX/visual polish, trivia engine, strategy
-depth), not Phase 1.
+The game was playtest-only: every league was a turn-based test league, signup
+went through an invite-gated edge function, and a commissioner could
+fast-forward anyone's season. That is closed:
 
-Phase 2a added two more migrations (`20260803233000_extract_advance_season.sql`
-and `20260804000000_commissioner_advance_group_day.sql`), the bot removal one
-more, and the 2026-08-10 gap-closing wave seven more (`20260810120000` through
-`20260810130000`: v1 revoke, timezone + season lengths, day counter + region
-bonus, question reactivation, push subscriptions, exhaustion-fallback tier,
-diversified question bank). All of them apply clean in order — verified
-against a scratch Postgres 16 with Supabase shims — and all await the same
-owner action: the `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD` GitHub
-Actions secrets configured and the `.github/workflows/deploy-supabase.yml`
-deploy workflow run. New optional owner configuration on top of the existing
-Vercel/auth wiring: VAPID keys (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
-`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) to enable push alerts, and the
-`ALLOWED_ORIGINS` secret on the `test-signup` edge function to scope its
-CORS.
+- **Real leagues by default.** `create_group_v2` is called with
+  `p_test_mode: false`; playtest tools exist only behind
+  `NEXT_PUBLIC_PLAYTEST_TOOLS=1`, and `advance_group_day` refuses real leagues
+  server-side.
+- **Real accounts.** Self-serve signup, email confirmation handling, password
+  reset, readable auth errors. `test-signup` is deleted.
+- **Invite links.** `/?join=CODE` survives signup and auto-joins the league;
+  the lobby shares it through the native share sheet.
+- **A season has an end.** Final standings screen, and `reopen_league` lets
+  the commissioner run a rematch with the same people.
+- **No cron dependency.** `group_snapshot` settles a turned day or an overdue
+  season end when a player opens the league.
+- **Fairer trivia.** Every multiple-choice question has four options; the
+  clock is 15s/25s by format; a player never sees the same question twice in
+  a season and league-unseen questions are preferred; report refunds are
+  capped at three a day; the sport-diversity bonus counts the right window.
+- **Mobile UI.** The floating log-out/alerts/report buttons that covered the
+  header and timer are gone, replaced by a menu behind the league name and an
+  in-flow report link. Toasts show on every screen. A player overrun before
+  their opening question is no longer stuck; a landless player is told the
+  whole map is open. Result screens name what happened ("State lost", "Line
+  held") instead of "Operation failed".
+- **Platform.** Terms, privacy, error and 404 pages; security headers;
+  `/api/health`; committed lockfile with `npm ci` in CI; Supabase CLI pinned;
+  two unused map dependencies (and their one high-severity advisory) removed.
+
+Verified on a local Supabase stack: 44 unit tests, 48 DB engine tests and the
+smoke season pass; typecheck, lint and build are clean; a scripted two-phone
+browser run covers signup → invite link → lobby → opening → claim → attack →
+defense → season end → rematch.
+
+## Production deployment: owner action
+
+Nothing has been deployed from this work: the hosted project and Vercel need
+credentials only the owner holds. `docs/LAUNCH.md` is the runbook — GitHub
+secrets and the deploy workflow, Supabase Auth URL/SMTP settings, Vercel
+environment variables, and a two-phone smoke test.

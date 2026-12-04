@@ -678,7 +678,14 @@ test("the served tier is the adaptive tier that selection, the timer and resume 
     assert.equal(session.question.tier, 3, "an empirically hard question must be served as tier 3");
 
     const windowMs = new Date(session.question.expires_at).getTime() - Date.now();
-    assert.ok(windowMs > 35_000, `a tier 3 question gets 45 seconds, got ${Math.round(windowMs / 1000)}s`);
+    // The clock follows the answer format, never the tier: 15s to tap one of
+    // four choices, 25s to type -- short enough that looking it up loses.
+    const limit = (session.question as { time_limit?: number }).time_limit;
+    assert.ok(limit === 15 || limit === 25, `the payload names its own clock, got ${limit}`);
+    assert.ok(
+      windowMs > (limit! - 5) * 1000 && windowMs <= limit! * 1000 + 500,
+      `the player-facing deadline matches the ${limit}s clock, got ${Math.round(windowMs / 1000)}s`,
+    );
 
     // The client overwrites its live operation from get_my_active_session on
     // every realtime event and every 20s poll, so the resume payload has to
@@ -1063,6 +1070,8 @@ test("no security-definer function in public is authenticated-executable outside
     "report_question(p_attempt_id uuid, p_reason text)",
     // commissioner-gated day advance / fast-forward, called from the game shell.
     "advance_group_day(p_group_id uuid, p_days integer)",
+    // components/season-over.tsx: the commissioner's "run it back" rematch.
+    "reopen_league(p_group_id uuid)",
   ];
 
   // Not client RPCs, but each has a specific, verified reason to be

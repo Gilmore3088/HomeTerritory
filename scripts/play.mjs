@@ -19,6 +19,11 @@ try {
 console.log("Starting the local database (the first run downloads it and takes a few minutes)…");
 execFileSync(npx, ["supabase", "start", "-x", "vector", "-x", "logflare", "-x", "studio"], { stdio: "inherit" });
 
+// A database left over from an earlier run keeps its old schema: bring it up
+// to date so the game and the engine always match.
+console.log("Applying any pending database updates…");
+execFileSync(npx, ["supabase", "migration", "up"], { stdio: "inherit" });
+
 const status = Object.fromEntries(
   run(["status", "-o", "env"])
     .split("\n")

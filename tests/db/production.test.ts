@@ -161,3 +161,34 @@ test("reporting a question refunds the move only three times a day", async () =>
   }
   assert.deepEqual(refunds, [true, true, true, false], "the fourth report in a day still files but costs the move");
 });
+
+test("a missed claim shows up in the snapshot as a cooldown, for that player only", async () => {
+  const { commish, mate, groupId, seasonId } = await realLeague("CO", "GA");
+
+  const begun = await commish.rpc("game_begin_action", { p_season_id: seasonId, p_territory_id: "WY", p_action_type: "claim", p_attack_id: null });
+  assert.equal(begun.error, null);
+  const sessionId = (begun.data as { session_id: string }).session_id;
+  const missed = await commish.rpc("game_submit_answer", { p_session_id: sessionId, p_answer: "definitely not the answer" });
+  assert.equal(missed.error, null);
+  assert.equal((missed.data as { status: string }).status, "failed");
+
+  type WithCooldowns = { cooldowns: Array<{ territory_id: string; expires_at: string }> };
+  const mine = (await snapshot(commish, groupId)) as unknown as WithCooldowns;
+  assert.deepEqual(mine.cooldowns.map((entry) => entry.territory_id), ["WY"]);
+  assert.ok(Date.parse(mine.cooldowns[0].expires_at) > Date.now(), "the cooldown is still running");
+
+  const theirs = (await snapshot(mate, groupId)) as unknown as WithCooldowns;
+  assert.deepEqual(theirs.cooldowns, [], "another player's miss does not block me");
+});
+
+test("no active multiple-choice question names its own answer", async () => {
+  const { data, error } = await admin.from("questions").select("question_text, correct_answer, options").eq("active", true).eq("format", "multiple_choice");
+  assert.equal(error, null);
+  const generic = new Set(["arena", "stadium", "field", "park", "center", "university", "college", "state", "city", "team", "bowl", "north", "south", "east", "west", "saint"]);
+  const has = (text: string, word: string) => new RegExp(`\\b${word}\\b`, "i").test(text);
+  const giveaways = (data ?? []).filter((q) => q.correct_answer.split(/[^A-Za-z]+/).some((raw: string) => {
+    const word = raw.toLowerCase();
+    return word.length >= 4 && !generic.has(word) && has(q.question_text, word) && (q.options as string[]).filter((o) => has(o, word)).length === 1;
+  }));
+  assert.deepEqual(giveaways.map((q) => q.question_text), []);
+});

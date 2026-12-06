@@ -79,6 +79,8 @@ export interface Snapshot {
   scores: ScoreRow[];
   activity: FeedRow[];
   actions_remaining: number;
+  /** The caller's own unexpired claim cooldowns. */
+  cooldowns?: Array<{ territory_id: string; expires_at: string }>;
   is_my_turn?: boolean;
 }
 export interface SeasonRecap {

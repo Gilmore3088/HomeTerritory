@@ -105,6 +105,8 @@ export default function QuestionArena({ operation, result, setOperation, setResu
         : data.message ?? copy.message,
       correctAnswer: data.correct_answer ?? null,
     });
+    // Refresh behind the result screen so move counts are current on it.
+    refresh();
   }
 
   async function submitReport() {

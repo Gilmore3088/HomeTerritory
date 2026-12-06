@@ -27,6 +27,11 @@ export default function LobbyStage({ snapshot, groups, groupId, setGroupId, refr
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState(false);
   const used = new Set(snapshot.members.map((member) => member.home_state).filter(Boolean) as string[]);
+  // Homes other players have locked, drawn in their colours so nobody aims
+  // for a state that is already gone.
+  const takenHomes = snapshot.members.filter((member) => member.home_state).map((member) => ({
+    id: member.home_state as string, name: STATE_NAMES[member.home_state as string], region: "", adjacent: [], owner_id: member.user_id, hold_level: 1, contested: false,
+  }));
   const homesReady = snapshot.members.every((member) => member.home_state);
 
   async function saveHome() {
@@ -72,7 +77,7 @@ export default function LobbyStage({ snapshot, groups, groupId, setGroupId, refr
   return (
     <main className={styles.lobbyPage}>
       <div className={styles.lobbyMap}>
-        <TerritoryMap territories={[]} members={snapshot.members} currentUser={snapshot.current_user_id} selected={homeState || null} onSelect={(code) => { if (!used.has(code) || me?.home_state === code) setHomeState(code); }} front={null} previewHome={homeState} />
+        <TerritoryMap territories={takenHomes} members={snapshot.members} currentUser={snapshot.current_user_id} selected={homeState || null} onSelect={(code) => { if (!used.has(code) || me?.home_state === code) setHomeState(code); else notify(`${STATE_NAMES[code]} is already taken.`); }} front={null} previewHome={homeState} />
       </div>
       <section className={styles.lobbySheet}>
         <div className={styles.lobbyHeader}>
@@ -81,7 +86,7 @@ export default function LobbyStage({ snapshot, groups, groupId, setGroupId, refr
         </div>
         <div className={styles.inviteStrip}><span>Invite code</span><strong>{snapshot.group.invite_code}</strong><button onClick={async () => { try { await navigator.clipboard.writeText(snapshot.group.invite_code); notify("Invite code copied."); } catch { notify("Copy is unavailable here. Read the code out instead."); } }}>Copy</button></div>
         <div className={extra.shareRow}><button type="button" onClick={shareInvite}>Share invite link</button><button type="button" className={extra.ghost} onClick={() => setRules(true)}>How to play</button></div>
-        <p className={extra.settingsLine}>{snapshot.group.season_length ?? 14}-day season · {snapshot.group.board_scope === "lower48" ? "lower 48" : "all 50 states"} · {snapshot.group.opening_mode === "dealt" ? "map dealt out at the start" : "open map"} · {snapshot.group.difficulty ?? "standard"} difficulty · up to 8 players</p>
+        <p className={extra.settingsLine}>{snapshot.group.test_mode ? "Playtest league: turn-based, and the commissioner advances the days by hand · " : ""}{snapshot.group.season_length ?? 14}-day season · {snapshot.group.board_scope === "lower48" ? "lower 48" : "all 50 states"} · {snapshot.group.opening_mode === "dealt" ? "map dealt out at the start" : "open map"} · {snapshot.group.difficulty ?? "standard"} difficulty · up to 8 players</p>
         <div className={styles.lobbyBody}>
           <div className={styles.homeChoice}>
             <div><span className={styles.kicker}>YOUR HOME GROUND</span><h2>{homeState ? STATE_NAMES[homeState] : "Choose a state"}</h2><p>Tap the map or use the list. Your opening question determines its first garrison.</p></div>

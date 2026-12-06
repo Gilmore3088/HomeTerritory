@@ -7,6 +7,7 @@ import type { ActiveOperation, GroupRow, ResultState, Snapshot, ToastState } fro
 import { pickActiveGroup } from "@/lib/game-selection";
 import { shouldClearOperation } from "@/lib/turn-reconcile";
 import { clearInvite, inviteFromSearch, pendingInvite, rememberInvite } from "@/lib/invite";
+import { gameErrorCopy } from "@/lib/ux-copy";
 
 const supabase = createClient();
 
@@ -39,6 +40,7 @@ export function useGameState(session: Session | null): GameState {
   const [result, setResult] = useState<ResultState | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
   const [signedIn, setSignedIn] = useState(Boolean(session));
   const beganAtRef = useRef<number | null>(null);
 
@@ -57,8 +59,11 @@ export function useGameState(session: Session | null): GameState {
   }
 
   const notify = useCallback((text: string, error = false) => {
-    setToast({ text, error });
-    window.setTimeout(() => setToast(null), 4200);
+    // Errors get plain words and a longer read; the raw text stays in the console.
+    if (error) console.error("[territory]", text);
+    setToast({ text: error ? gameErrorCopy(text) : text, error });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), error ? 7000 : 4200);
   }, []);
 
   const loadGroups = useCallback(async (preferred?: string | null) => {

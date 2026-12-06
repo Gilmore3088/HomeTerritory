@@ -88,3 +88,12 @@ test("seasonDayLabel and refreshCopy describe the league calendar", async () => 
   assert.ok(refreshCopy("America/Chicago").length > 0);
   assert.ok(refreshCopy(undefined).length > 0);
 });
+
+test("gameErrorCopy hides plumbing failures and keeps the engine's own words", async () => {
+  const { gameErrorCopy } = await import("../lib/ux-copy.ts");
+  const raw = "Could not find the function public.create_group_v2(p_board_scope, p_difficulty, p_name) in the schema cache";
+  assert.doesNotMatch(gameErrorCopy(raw), /create_group_v2|schema/);
+  assert.match(gameErrorCopy("TypeError: Failed to fetch"), /connection/i);
+  assert.equal(gameErrorCopy("Invite code not found"), "Invite code not found");
+  assert.equal(gameErrorCopy("No moves remaining"), "No moves remaining");
+});

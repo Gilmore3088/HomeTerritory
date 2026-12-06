@@ -83,13 +83,14 @@ export default function LeagueEntry({ user, onCreated, notify, onBack }: { user:
         </div>
         {tab === "join" ? (
           <div className={styles.form}>
-            <label><span>Invite code</span><input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={8} placeholder="9BCDF13C" /></label>
+            <label><span>Invite code</span><input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={8} placeholder="8-character code" /></label>
             <button className={styles.primaryButton} disabled={busy || code.length !== 8} onClick={join}>Join this map</button>
           </div>
         ) : (
           <div className={styles.form}>
             <label><span>League name</span><input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="The Bench Mob" /></label>
-            <div className={styles.sportGrid}>{SPORTS.map((sport) => <button type="button" key={sport} aria-pressed={sports.includes(sport)} className={sports.includes(sport) ? styles.sportActive : ""} onClick={() => setSports(sports.includes(sport) ? sports.filter((item) => item !== sport) : [...sports, sport])}>{sport === "OTH" ? "Other" : sport}</button>)}</div>
+            <div className={styles.sportGrid}>{SPORTS.map((sport) => <button type="button" key={sport} aria-pressed={sports.includes(sport)} className={sports.includes(sport) ? styles.sportActive : ""} onClick={() => setSports(sports.includes(sport) ? sports.filter((item) => item !== sport) : [...sports, sport])}>{sports.includes(sport) ? "✓ " : ""}{sport === "OTH" ? "Other" : sport}</button>)}</div>
+            <p className={styles.muted} style={{ margin: "-6px 0 0", fontSize: 12 }}>{sports.length === SPORTS.length ? "All sports are in. Tap one to leave it out." : `${sports.length} of ${SPORTS.length} sports in. Tap to add or remove.`}</p>
             <div className={styles.optionRow}>
               <label><span>Season length</span>
                 <select value={seasonLength} onChange={(event) => setSeasonLength(Number(event.target.value))}>

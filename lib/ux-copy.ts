@@ -88,3 +88,23 @@ export function refreshCopy(timezone: string | null | undefined): string {
     ? `Three more moves arrive at midnight (${zone} time), up to five banked.`
     : "Three more moves arrive at midnight league time, up to five banked.";
 }
+
+/**
+ * What a player sees when a game call fails. The engine's own refusals
+ * ("Invite code not found", "No moves remaining") are already written for
+ * players and pass through; plumbing failures never should.
+ */
+export function gameErrorCopy(message: string): string {
+  const text = message.toLowerCase();
+  if (text.includes("failed to fetch") || text.includes("networkerror") || text.includes("load failed")) {
+    return "Can't reach the game server. Check your connection and try again.";
+  }
+  if (
+    text.includes("schema cache") || /(function|relation|column|operator) .*does not exist/.test(text) || text.includes("pgrst")
+    || text.includes("permission denied") || text.includes("violates") || text.includes("syntax error")
+    || text.includes("jwt") || message.length > 140
+  ) {
+    return "Something went wrong on our side. Try again in a moment.";
+  }
+  return message;
+}

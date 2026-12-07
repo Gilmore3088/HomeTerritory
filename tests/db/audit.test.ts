@@ -127,6 +127,11 @@ async function startSeason(
   }
   const started = await players[0].client.rpc("start_season", { p_group_id: groupId });
   if (started.error) throw started.error;
+  // Day 1 protects a home until its owner has played the opening question.
+  // These probes are about what happens after that, so settle every home here;
+  // the protection itself is covered in production.test.ts.
+  const settled = await admin.from("group_members").update({ home_completed: true }).eq("group_id", groupId);
+  if (settled.error) throw settled.error;
 
   const byName: Record<string, Player> = {};
   for (const player of players) byName[player.name] = player;

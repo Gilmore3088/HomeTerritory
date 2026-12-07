@@ -192,3 +192,27 @@ test("no active multiple-choice question names its own answer", async () => {
   }));
   assert.deepEqual(giveaways.map((q) => q.question_text), []);
 });
+
+test("on day 1 a home state cannot be attacked until its owner has played the opening question", async () => {
+  const { commish, mate, groupId, seasonId } = await realLeague("CO", "WY");
+  const attack = () => commish.rpc("game_begin_action", { p_season_id: seasonId, p_territory_id: "WY", p_action_type: "attack", p_attack_id: null });
+
+  const blocked = await attack();
+  assert.match(blocked.error?.message ?? "", /protected until its owner plays their opening question/i);
+  const before = await snapshot(commish, groupId);
+  assert.equal(before.actions_remaining, 3, "a refused attack does not spend a move");
+
+  const home = await mate.rpc("game_begin_action", { p_season_id: seasonId, p_territory_id: "WY", p_action_type: "home", p_attack_id: null });
+  assert.equal(home.error, null);
+  await answerUntilResolved(mate, (home.data as { session_id: string }).session_id);
+
+  const allowed = await attack();
+  assert.equal(allowed.error, null, "once the opening question is played the home is fair game");
+});
+
+test("from day 2 an unplayed home state can be attacked", async () => {
+  const { commish, seasonId } = await realLeague("CO", "WY");
+  assert.equal((await admin.from("seasons").update({ current_day: 2 }).eq("id", seasonId)).error, null);
+  const attack = await commish.rpc("game_begin_action", { p_season_id: seasonId, p_territory_id: "WY", p_action_type: "attack", p_attack_id: null });
+  assert.equal(attack.error, null, "an absent player cannot hold a state hostage");
+});

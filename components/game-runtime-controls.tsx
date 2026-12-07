@@ -45,6 +45,16 @@ export default function GameRuntimeControls() {
     };
   }, [waiting]);
 
+  // On phones the bar is pinned under the header, so the page below it needs
+  // to know to make room.
+  const barShown = Boolean(state?.testMode && snapshot?.season?.status === "active" && !state.activeAttemptId);
+  useEffect(() => {
+    document.body.dataset.territoryTurnbar = barShown ? "true" : "false";
+    return () => {
+      delete document.body.dataset.territoryTurnbar;
+    };
+  }, [barShown]);
+
   // The old 5s poll used to reset the banner line; since the P2a data merge
   // nothing did, so "X is up" lingered until the next end-turn.
   function flashMessage(text: string) {
@@ -78,13 +88,7 @@ export default function GameRuntimeControls() {
 
   return (
     <>
-      {PLAYTEST_TOOLS && isCommissioner && state?.testMode && snapshot?.season?.status === "active" && (
-        <button type="button" className={styles.advance} onClick={() => advanceGroupDay()} disabled={Boolean(busy)}>
-          Advance the day
-        </button>
-      )}
-
-      {state?.testMode && !state.activeAttemptId && (
+      {state && barShown && (
         <aside className={`${styles.turn} ${state.isMyTurn ? styles.yourTurn : styles.waiting}`} aria-live="polite">
           <div>
             <span>TURN {state.turnNumber}</span>
@@ -97,6 +101,11 @@ export default function GameRuntimeControls() {
                   : "The map is read-only until your turn.")}
             </small>
           </div>
+          {PLAYTEST_TOOLS && isCommissioner && (
+            <button type="button" className={styles.advance} onClick={() => advanceGroupDay()} disabled={Boolean(busy)}>
+              Next day
+            </button>
+          )}
           {state.isMyTurn && (
             <button type="button" onClick={endTurn} disabled={busy === "turn"}>
               {busy === "turn" ? "Ending…" : "End turn"}

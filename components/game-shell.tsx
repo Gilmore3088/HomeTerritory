@@ -67,12 +67,19 @@ export default function GameShell({ snapshot, me, view, setView, selected, setSe
     else if (selectedTerritory.owner_id !== snapshot.current_user_id) action = { kind: "attack", label: `Attack · ${selectedTerritory.hold_level === 1 ? 2 : 3} correct in a row`, danger: true };
   }
   const canTarget = Boolean(selectedTerritory && legalTargets.has(selectedTerritory.id) && !selectedTerritory.contested);
+  // Day 1 truce: a home cannot be attacked until its owner has played their
+  // opening question (the engine enforces this; the card explains it).
+  const homeShielded = Boolean(selectedOwner && selectedTerritory && action?.kind === "attack" && seasonDay <= 1
+    && selectedOwner.home_state === selectedTerritory.id && !selectedOwner.home_completed);
+  const cooldown = selectedTerritory && action?.kind === "claim"
+    ? snapshot.cooldowns?.find((entry) => entry.territory_id === selectedTerritory.id) ?? null
+    : null;
 
   return (
     <>
       <header className={styles.gameHeader}>
         <button className={styles.brandButton} onClick={openLeagues}><span className={styles.logoMarkSmall}>T</span><div><strong>Territory</strong><small>{snapshot.group.name}</small></div></button>
-        <div className={styles.profilePill}><span style={{ background: memberColor(me) }}>{me?.display_name.slice(0, 1).toUpperCase()}</span><div><strong>{me?.display_name}</strong><small>{seasonDayLabel(dayNumber(snapshot.season), snapshot.group.season_length)}</small></div></div>
+        <button type="button" className={styles.profilePill} onClick={openLeagues} aria-label="Open menu: leagues, help and sign out"><span style={{ background: memberColor(me) }}>{me?.display_name.slice(0, 1).toUpperCase()}</span><div><strong>{me?.display_name}</strong><small>{seasonDayLabel(dayNumber(snapshot.season), snapshot.group.season_length)}</small></div></button>
       </header>
 
       {view === "map" && (
@@ -106,6 +113,9 @@ export default function GameShell({ snapshot, me, view, setView, selected, setSe
               homeState={me?.home_state ?? null}
               action={action}
               canTarget={canTarget}
+              landless={landless}
+              homeShielded={homeShielded}
+              cooldownUntil={cooldown?.expires_at ?? null}
               actionsRemaining={snapshot.actions_remaining}
               busy={busy}
               onClose={() => setSelected(null)}
@@ -117,9 +127,9 @@ export default function GameShell({ snapshot, me, view, setView, selected, setSe
       {view === "standings" && <StandingsOverlay snapshot={snapshot} />}
       {view === "feed" && <FeedOverlay snapshot={snapshot} />}
       <nav className={styles.bottomNav}>
-        <button className={view === "map" ? styles.navActive : ""} onClick={() => setView("map")}><span>⌖</span>Map</button>
-        <button className={view === "standings" ? styles.navActive : ""} onClick={() => setView("standings")}><span>▥</span>Standings</button>
-        <button className={view === "feed" ? styles.navActive : ""} onClick={() => setView("feed")}><span>◌</span>Activity</button>
+        <button className={view === "map" ? styles.navActive : ""} onClick={() => setView("map")}>Map</button>
+        <button className={view === "standings" ? styles.navActive : ""} onClick={() => setView("standings")}>Standings</button>
+        <button className={view === "feed" ? styles.navActive : ""} onClick={() => setView("feed")}>Activity</button>
       </nav>
     </>
   );
@@ -154,20 +164,23 @@ function MissionDock({ snapshot, me, defense, homePending, landless, busy, begin
   return <div className={styles.missionDock}><div><span>YOUR MOVE</span><h2>Choose a border state</h2><p>Tap a neighboring state to claim or attack.</p></div><div className={styles.actionCount}>{snapshot.actions_remaining}<small>left</small></div></div>;
 }
 
-function TerritorySheet({ territory, owner, currentUser, homeState, action, canTarget, actionsRemaining, busy, onClose, onAction }: {
+function TerritorySheet({ territory, owner, currentUser, homeState, action, canTarget, landless, homeShielded, cooldownUntil, actionsRemaining, busy, onClose, onAction }: {
   territory: Territory;
   owner?: Member | null;
   currentUser: string;
   homeState: string | null;
   action: null | { kind: string; label: string; danger?: boolean };
   canTarget: boolean;
+  landless: boolean;
+  homeShielded: boolean;
+  cooldownUntil: string | null;
   actionsRemaining: number;
   busy: boolean;
   onClose: () => void;
   onAction: () => void;
 }) {
   const mine = territory.owner_id === currentUser;
-  const disabled = busy || Boolean(action && isTerritoryActionBlocked({
+  const disabled = busy || homeShielded || Boolean(cooldownUntil) || Boolean(action && isTerritoryActionBlocked({
     kind: action.kind,
     contested: territory.contested,
     sharesBorder: canTarget,
@@ -180,14 +193,16 @@ function TerritorySheet({ territory, owner, currentUser, homeState, action, canT
     actionsRemaining,
     contested: territory.contested,
     canTarget,
+    onCooldown: Boolean(cooldownUntil),
     kind: action?.kind,
   });
+  const cooldownNote = blocked && cooldownUntil && blocked.includes("cooling down") ? ` Try again in ${timeLeft(cooldownUntil)}.` : "";
   return (
     <aside className={styles.territorySheet}>
       <button className={styles.sheetHandle} onClick={onClose} aria-label="Close territory details" />
       <div className={styles.sheetTitle}><div><span>{territory.region}</span><h2>{STATE_NAMES[territory.id]}</h2></div><div className={styles.stateCode}>{territory.id}</div></div>
       <div className={styles.ownerRow}><span style={{ background: owner ? memberColor(owner) : NEUTRAL }} /><strong>{owner ? mine ? "Your territory" : owner.display_name : "Unclaimed"}</strong><small>Garrison {territory.hold_level}{homeState === territory.id ? " · Home" : ""}</small></div>
-      <p className={styles.sheetReason}>{blocked ?? (mine ? "Fortify once per day — it spends a move — to increase the cost of stealing it." : canTarget ? "This state touches your border." : "You do not share a border with this state.")}</p>
+      <p className={styles.sheetReason}>{homeShielded ? `${owner?.display_name ?? "Its owner"} hasn't played their opening question yet. Home states are protected until then, or until day 2.` : blocked ? `${blocked}${cooldownNote}` : mine ? "Fortify once per day — it spends a move — to increase the cost of stealing it." : landless ? "You hold no states, so you can strike anywhere on the map." : canTarget ? "This state touches your border." : "You do not share a border with this state."}</p>
       {action && <button className={`${styles.sheetAction} ${action.danger ? styles.sheetActionDanger : ""}`} disabled={disabled} onClick={onAction}>{action.label}</button>}
     </aside>
   );

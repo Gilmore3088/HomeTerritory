@@ -1,6 +1,5 @@
 .logout,
 .report,
-.advance,
 .alerts {
   position: fixed;
   z-index: 180;
@@ -17,12 +16,6 @@
 .logout {
   top: 22px;
   right: 184px;
-  padding: 0 13px;
-}
-
-.advance {
-  top: 22px;
-  right: 292px;
   padding: 0 13px;
 }
 
@@ -122,12 +115,14 @@
 .turn {
   position: fixed;
   z-index: 145;
-  right: 20px;
+  /* Bottom-left on wide screens: the right side belongs to the state card and
+     the centre to the tab bar, and this must never sit on top of either. */
+  left: 20px;
   bottom: 20px;
   display: flex;
   align-items: center;
   gap: 18px;
-  width: min(430px, calc(100vw - 40px));
+  width: min(400px, calc(50vw - 185px));
   padding: 14px 16px;
   border: 1px solid rgba(19, 34, 56, 0.12);
   border-radius: 18px;
@@ -178,6 +173,13 @@
 
 .waiting {
   background: rgba(247, 249, 250, 0.98);
+}
+
+.turn .advance {
+  padding: 0 11px;
+  border: 1px solid rgba(19, 34, 56, 0.2);
+  background: transparent;
+  color: #132238;
 }
 
 .turn button {
@@ -233,15 +235,30 @@
     font-size: 11px;
   }
 
+  /* Pinned under the header on phones. Floating it above the tab bar put it
+     on top of the mission card's button. */
   .turn {
-    right: 12px;
-    bottom: calc(82px + env(safe-area-inset-bottom));
-    left: 12px;
+    top: calc(72px + env(safe-area-inset-top));
+    right: 10px;
+    bottom: auto;
+    left: 10px;
+    gap: 8px;
     width: auto;
     max-width: 430px;
     margin: 0 auto;
-    padding: 12px 13px;
-    border-radius: 16px;
-    box-shadow: 0 14px 36px rgba(19, 34, 56, 0.18);
+    padding: 9px 11px;
+    border-radius: 14px;
+    box-shadow: 0 8px 22px rgba(19, 34, 56, 0.14);
+  }
+
+  .turn button {
+    min-height: 38px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  :global(body[data-territory-turnbar="true"] [class*="territory-game-v2-module"][class*="__board"]),
+  :global(body[data-territory-turnbar="true"] [class*="territory-game-v2-module"][class*="__overlayPage"]) {
+    margin-top: 74px;
   }
 }

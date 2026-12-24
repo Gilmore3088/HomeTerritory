@@ -5,7 +5,7 @@
 
 // Two-player games start with 25 states each, so their targets sit higher.
 export const MODES = {
-  quick: { label: "Quick", targets: { 2: 36, 3: 30, 4: 28, 5: 26, 6: 25 } },
+  quick: { label: "Quick", targets: { 2: 33, 3: 26, 4: 22, 5: 20, 6: 19 } },
   classic: { label: "Classic", targets: { 2: 43, 3: 40, 4: 38, 5: 36, 6: 35 } },
   domination: { label: "Domination", targets: { 2: 50, 3: 50, 4: 50, 5: 50, 6: 50 } },
 };
@@ -136,7 +136,7 @@ export function newGame({ board, players, mode = "quick", sports = Object.keys(C
   });
   for (const p of g.players) {
     // Later seats get extra starting armies to offset moving after the leader.
-    const extra = START_BONUS[players.length] + (players.length === 2 ? 12 : 3) * p.id;
+    const extra = START_BONUS[players.length] + (players.length === 2 ? 12 * p.id : Math.floor((p.id * 6) / (players.length - 1)));
     const mine = ownedBy(g, p.id);
     for (let k = 0; k < extra; k++) {
       const border = mine.filter((id) => enemyNeighbors(g, board, id).length);

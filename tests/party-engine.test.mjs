@@ -45,7 +45,7 @@ test("the deal covers the map and reinforcements follow Risk rules", () => {
   checkInvariants(g);
   const counts = g.players.map((p) => ownedBy(g, p.id).length);
   assert.deepEqual(counts.sort(), [16, 17, 17]);
-  assert.equal(g.target, 30);
+  assert.equal(g.target, 26);
   const r = reinforcementsFor(g, board, 0);
   assert.equal(r.base, Math.max(3, Math.floor(ownedBy(g, 0).length / 3)));
 });

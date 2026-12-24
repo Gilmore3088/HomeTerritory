@@ -339,7 +339,7 @@
     ],
     "WI": [
       {"t": 1, "f": "mc", "sport": "NFL", "q": "What makes the Packers unique among major U.S. pro teams?", "o": ["Publicly owned by fans", "No home stadium", "Oldest logo", "Two home cities"], "a": "Publicly owned by fans"},
-      {"t": 2, "f": "mc", "sport": "NFL", "q": "The 1967 NFL Championship at Lambeau, played at -13°F, is known as what?", "o": ["Ice Bowl", "Freezer Bowl", "Snow Bowl", "Frost Bowl"], "a": "Ice Bowl"},
+      {"t": 2, "f": "mc", "sport": "NFL", "q": "The frozen 1967 NFL Championship at Lambeau Field is known as what?", "o": ["Ice Bowl", "Freezer Bowl", "Snow Bowl", "Frost Bowl"], "a": "Ice Bowl"},
       {"t": 2, "f": "mc", "sport": "NBA", "q": "How many points did Giannis score in the Bucks' 2021 title-clinching Game 6?", "o": ["50", "42", "45", "55"], "a": "50"},
       {"t": 3, "f": "ff", "sport": "NFL", "q": "The Super Bowl trophy is named for which Packers coach?", "a": "Vince Lombardi", "al": ["Lombardi"]},
       {"t": 3, "f": "ff", "sport": "MLB", "q": "Name the Brewers shortstop-turned-center-fielder who won MVPs at both positions.", "a": "Robin Yount", "al": ["Yount"]}

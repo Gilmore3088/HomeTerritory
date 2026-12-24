@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
+    "party:data": "node --experimental-strip-types scripts/build-party-data.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",

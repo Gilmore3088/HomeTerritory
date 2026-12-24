@@ -249,7 +249,7 @@ from (values
 ('WV', 'OTH', 'curated', 3, 'free_fill', 'Name the Fairmont gymnast who won the 1984 Olympic all-around.', '[]'::jsonb, 'Mary Lou Retton', array['Retton']::text[]),
 ('WV', 'NFL', 'curated', 3, 'free_fill', 'Which WVU linebacker anchored the Giants'' defense in the 1950s and landed in the Hall of Fame?', '[]'::jsonb, 'Sam Huff', array['Huff']::text[]),
 ('WI', 'NFL', 'curated', 1, 'multiple_choice', 'What makes the Packers unique among major U.S. pro teams?', '["Publicly owned by fans","No home stadium","Oldest logo","Two home cities"]'::jsonb, 'Publicly owned by fans', array[]::text[]),
-('WI', 'NFL', 'curated', 2, 'multiple_choice', 'The 1967 NFL Championship at Lambeau, played at -13°F, is known as what?', '["Ice Bowl","Freezer Bowl","Snow Bowl","Frost Bowl"]'::jsonb, 'Ice Bowl', array[]::text[]),
+('WI', 'NFL', 'curated', 2, 'multiple_choice', 'The frozen 1967 NFL Championship at Lambeau Field is known as what?', '["Ice Bowl","Freezer Bowl","Snow Bowl","Frost Bowl"]'::jsonb, 'Ice Bowl', array[]::text[]),
 ('WI', 'NBA', 'curated', 2, 'multiple_choice', 'How many points did Giannis score in the Bucks'' 2021 title-clinching Game 6?', '["50","42","45","55"]'::jsonb, '50', array[]::text[]),
 ('WI', 'NFL', 'curated', 3, 'free_fill', 'The Super Bowl trophy is named for which Packers coach?', '[]'::jsonb, 'Vince Lombardi', array['Lombardi']::text[]),
 ('WI', 'MLB', 'curated', 3, 'free_fill', 'Name the Brewers shortstop-turned-center-fielder who won MVPs at both positions.', '[]'::jsonb, 'Robin Yount', array['Yount']::text[]),

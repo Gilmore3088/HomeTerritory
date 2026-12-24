@@ -133,3 +133,17 @@ database and runs the SQL gameplay tests in `supabase/tests/`.
 
 A full repository audit with findings and their resolutions lives in
 `docs/repo-audit-2026-07-30.md`.
+
+## Territory: Trivia Night (party mode)
+
+`party/` is a standalone pass-and-play game: Risk on the 50-state map where every
+battle is a sports trivia face-off. It runs as plain browser modules with no build
+step and no server, so it can be served from any static host.
+
+- `party/engine.js` holds the rules and bots (pure functions, seeded randomness).
+- `party/questions.js` is the general question bank; `party/data.json` adds the map
+  and the state-specific questions. Regenerate it with `npm run party:data`.
+- `tests/party-engine.test.mjs` plays complete bot-only games to check the rules
+  always reach a winner.
+
+To play locally, serve the folder (for example `npx serve party`) and open it.

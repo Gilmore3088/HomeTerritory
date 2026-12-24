@@ -138,6 +138,7 @@ function renderSetup() {
           <button class="btn ghost small" data-act="add-human" ${ps.length >= 6 ? "disabled" : ""}>Add a person</button>
           <button class="btn ghost small" data-act="add-bot" ${ps.length >= 6 ? "disabled" : ""}>Add a bot</button>
         </div>
+        <p class="muted" style="margin:0">Rookie bots suit casual fans, Pro bots give a real fan an even fight, and Legend bots answer like trivia-night ringers.</p>
         <p class="muted" style="margin:0">Pass one phone around the table. When two people battle, the screen splits so you can face off head to head.</p>
       </section>
       <section class="panel">

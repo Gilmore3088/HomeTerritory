@@ -36,9 +36,9 @@ export const MAX_BATTLES_PER_TURN = 5;
 export const ANSWER_MS = 20000;
 
 export const BOT_SKILL = {
-  rookie: { label: "Rookie", acc: [0.72, 0.52, 0.32], speed: [6000, 14000], margin: 0 },
-  pro: { label: "Pro", acc: [0.86, 0.68, 0.48], speed: [4000, 10000], margin: 1 },
-  legend: { label: "Legend", acc: [0.95, 0.84, 0.68], speed: [2500, 7000], margin: 1 },
+  rookie: { label: "Rookie", acc: [0.8, 0.62, 0.42], speed: [6000, 14000], margin: 0 },
+  pro: { label: "Pro", acc: [0.86, 0.68, 0.48], speed: [4000, 10000], margin: 0 },
+  legend: { label: "Legend", acc: [0.92, 0.78, 0.6], speed: [3000, 8000], margin: 1 },
 };
 
 const SPORT_TO_CATEGORY = {};
@@ -545,10 +545,13 @@ function threat(g, board, id) {
   return enemyNeighbors(g, board, id).reduce((sum, n) => sum + g.armies[n], 0);
 }
 
+// Push the stack forward, keeping back only what the source needs to match
+// the strongest enemy still next to it.
 function botMoveIn(g, board) {
   const m = g.move;
-  const stillExposed = enemyNeighbors(g, board, m.from).length > 0;
-  moveIn(g, stillExposed ? Math.ceil(m.max / 2) : m.max);
+  const risk = Math.max(0, ...enemyNeighbors(g, board, m.from).filter((n) => n !== m.to).map((n) => g.armies[n]));
+  const keep = g.players[g.cur].bot === "rookie" ? Math.ceil(m.max / 2) : Math.min(m.max - 1, Math.max(0, risk - 1));
+  moveIn(g, m.max - keep);
 }
 
 function botFortify(g, board) {

@@ -526,6 +526,7 @@ function revealHtml() {
   }
   return `<div class="qcard"><div class="qhead"><span>Battle for ${esc(name(b.to))} · face-off ${b.round}</span>${qTags(q)}</div>
     <p class="qtext" style="font-size:20px">${esc(q.text)}</p>
+    <p class="verdict answer">Answer: ${esc(q.opts[q.ans])}</p>
     <div class="answers">${ans(b.att, last.a)}${ans(b.def, last.d)}</div>
     <p class="verdict">${verdictText(b, last)}</p>
     ${b.over === "won" ? "" : vsHtml(b)}

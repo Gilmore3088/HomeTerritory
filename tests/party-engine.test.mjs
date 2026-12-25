@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  answerBattle, attackTargets, botStep, cardSet, current, endAttacks, endTurn, finishDraft, newGame, nextTradeValue,
+  answerBattle, attackTargets, botStep, cardSet, current, endAttacks, endTurn, finishDraft, newGame, nextTradeValue, pickQuestion,
   ownedBy, place, reinforcementsFor, roundOutcome, startBattle, startDraftPick, answerDraftPick,
 } from "../party/engine.js";
 import { QUESTIONS } from "../party/questions.js";
@@ -138,4 +138,18 @@ test("a bot attacking a human waits for the human's defense", () => {
   }
   assert.ok(waited, "bot eventually attacks and waits");
   assert.ok(g.battle && g.battle.q && g.battle.a && !g.battle.d);
+});
+
+test("bot-only questions never use up the pool people draw from", () => {
+  const g = botGame(4, 11);
+  for (let i = 0; i < 400 && g.phase !== "over"; i++) botStep(g, board, bank);
+  assert.equal(g.seen.length, 0);
+});
+
+test("a person sees every question once before any repeat, and none back to back", () => {
+  const g = newGame({ board, players: [{ name: "A", bot: null }, { name: "B", bot: null }], sports: ["hockey"], seed: 3 });
+  const pool = bank.filter((q) => q.s === "NHL").length;
+  const ids = Array.from({ length: pool * 3 }, () => pickQuestion(g, bank).id);
+  assert.equal(new Set(ids.slice(0, pool - 8)).size, pool - 8);
+  for (let i = 5; i < ids.length; i++) assert.ok(!ids.slice(i - 5, i).includes(ids[i]), "recent question came back");
 });

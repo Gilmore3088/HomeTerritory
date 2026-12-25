@@ -29,6 +29,7 @@ export const CATEGORIES = {
 
 export const CARD_TYPES = ["football", "basketball", "baseball"];
 const TRADE_VALUES = [4, 6, 8, 10];
+const SEAT2 = 12;
 const START_BONUS = { 2: 22, 3: 16, 4: 12, 5: 9, 6: 7 };
 export const BATTLES_PER_TURN = 3;
 export const MAX_BATTLES_PER_TURN = 5;
@@ -136,7 +137,7 @@ export function newGame({ board, players, mode = "quick", sports = Object.keys(C
   });
   for (const p of g.players) {
     // Later seats get extra starting armies to offset moving after the leader.
-    const extra = START_BONUS[players.length] + (players.length === 2 ? 12 * p.id : Math.floor((p.id * 6) / (players.length - 1)));
+    const extra = START_BONUS[players.length] + (players.length === 2 ? SEAT2 * p.id : Math.floor((p.id * (players.length === 4 ? 4 : 6)) / (players.length - 1)));
     const mine = ownedBy(g, p.id);
     for (let k = 0; k < extra; k++) {
       const border = mine.filter((id) => enemyNeighbors(g, board, id).length);
@@ -154,7 +155,9 @@ export function questionCategory(sport) {
   return SPORT_TO_CATEGORY[sport] || "more";
 }
 
-export function pickQuestion(g, bank, { state = null, difficulty = 2 } = {}) {
+// `unseen` questions are ones no person reads (bot against bot), so they must
+// not use up the pool people draw from.
+export function pickQuestion(g, bank, { state = null, difficulty = 2, unseen = false } = {}) {
   const enabled = new Set(g.sports);
   const usable = bank.filter((q) => enabled.has(questionCategory(q.s)));
   const pool0 = usable.length ? usable : bank;
@@ -168,15 +171,18 @@ export function pickQuestion(g, bank, { state = null, difficulty = 2 } = {}) {
   if (!pick) {
     let pool = pool0.filter((q) => !seen.has(q.id));
     if (pool.length < 8) {
+      // Nearly out: bring back the older half, never the recent questions.
       const ids = new Set(pool0.map((q) => q.id));
-      g.seen = g.seen.filter((id) => !ids.has(id));
+      const used = g.seen.filter((id) => ids.has(id));
+      const back = new Set(used.slice(0, Math.ceil(used.length / 2)));
+      g.seen = g.seen.filter((id) => !back.has(id));
       seen = new Set(g.seen);
-      pool = pool0;
+      pool = pool0.filter((q) => !seen.has(q.id));
     }
     const exact = pool.filter((q) => q.d === difficulty);
     pick = pickOne(g, exact.length ? exact : pool);
   }
-  g.seen.push(pick.id);
+  if (!unseen) g.seen.push(pick.id);
   const opts = shuffle(g, [pick.a, ...pick.w]);
   return { id: pick.id, s: pick.s, d: pick.d, st: pick.st || null, text: pick.q, opts, ans: opts.indexOf(pick.a) };
 }
@@ -222,7 +228,7 @@ function startTurn(g, board) {
 
 export function startDraftPick(g, bank) {
   if (g.phase !== "draft" || g.draft.q || g.draft.answer) return g.draft.q;
-  g.draft.q = pickQuestion(g, bank, { difficulty: rand(g) < 0.5 ? 2 : 3 });
+  g.draft.q = pickQuestion(g, bank, { difficulty: rand(g) < 0.5 ? 2 : 3, unseen: isBot(g, g.cur) });
   return g.draft.q;
 }
 
@@ -323,7 +329,7 @@ export function nextQuestion(g, board, bank) {
   b.last = null;
   b.seen = false;
   b.round += 1;
-  b.q = pickQuestion(g, bank, { state: b.to, difficulty: battleDifficulty(g, g.armies[b.to]) });
+  b.q = pickQuestion(g, bank, { state: b.to, difficulty: battleDifficulty(g, g.armies[b.to]), unseen: isBot(g, b.att) && isBot(g, b.def) });
   b.a = isBot(g, b.att) ? botAnswer(g, g.players[b.att].bot, b.q) : null;
   b.d = isBot(g, b.def) ? botAnswer(g, g.players[b.def].bot, b.q) : null;
   const q = b.q;

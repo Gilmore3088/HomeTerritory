@@ -27,38 +27,36 @@ export const current = (g) => g.turn % g.players.length;
 export const round = (g) => Math.floor(g.turn / g.players.length) + 1;
 export const count = (g, pid) => Object.values(g.owner).filter((o) => o === pid).length;
 
-// The first question of a run is a warm-up, the second is for real fans, and
-// everything after that is hard.
-function level(g, step) {
-  if (step === 0) return rand(g) < 0.5 ? 1 : 2;
-  return step === 1 ? 2 : 3;
-}
+// Going again gets harder: level 1, then 2, then 3 for the rest of the run.
+const level = (step) => Math.min(step + 1, 3);
 
-function draw(g, bank, d, st) {
-  const fresh = bank.filter((q) => !g.seen.includes(q.id));
-  const local = st ? fresh.filter((q) => q.st === st && q.d === d) : [];
-  const exact = fresh.filter((q) => q.d === d && (!st || !q.st));
-  if (!fresh.length) {
-    g.seen = g.seen.slice(Math.ceil(g.seen.length / 2));
-    return draw(g, bank, d, st);
+// Each state keeps its own shuffled stack of questions, fixed by the seed. You
+// are always asked about the state you're taking, and everyone on a challenge
+// link meets the same questions behind the same states.
+function draw(g, id) {
+  const stack = g.deck[id];
+  const d = level(g.run.length);
+  const near = [...stack].sort((x, y) => Math.abs(x.d - d) - Math.abs(y.d - d))[0];
+  stack.splice(stack.indexOf(near), 1);
+  g.used[id] = [...(g.used[id] || []), near];
+  if (!stack.length) {
+    g.deck[id] = g.used[id].slice(0, -1);
+    g.used[id] = [near];
   }
-  const q = pickOne(g, local.length ? local : exact.length ? exact : fresh);
-  g.seen.push(q.id);
-  const opts = shuffle(g, [q.a, ...q.w]);
-  return { id: q.id, s: q.s, d: q.d, text: q.q, opts, ans: opts.indexOf(q.a) };
+  return near;
 }
 
 export function newGame({ names, rounds = CHALLENGE_TURNS, seed, bank, challenge = false }) {
   const g = {
-    v: 2, rng: seed >>> 0, seed: seed >>> 0, challenge, rounds, turn: 0, phase: "pick",
+    v: 3, rng: seed >>> 0, seed: seed >>> 0, challenge, rounds, turn: 0, phase: "pick",
     players: names.map((name, i) => ({ name, color: COLORS[i], asked: 0, right: 0, lost: 0, rebounds: 0, best: 0 })),
-    owner: {}, run: [], pick: null, q: null, last: null, seen: [], grid: [], deck: null,
+    owner: {}, run: [], pick: null, q: null, last: null, grid: [], deck: {}, used: {},
   };
-  // A challenge draws all its questions up front, so everyone who opens the
-  // link gets the same ones in the same order whatever states they choose.
-  if (challenge) {
-    g.deck = Array.from({ length: rounds }, () => Array.from({ length: MAX_RUN }, (_, s) => draw(g, bank, level(g, s))));
+  for (const q of bank) {
+    const opts = shuffle(g, [q.a, ...q.w]);
+    (g.deck[q.st] ||= []).push({ id: q.id, d: q.d, text: q.q, opts, ans: opts.indexOf(q.a) });
   }
+  for (const id of Object.keys(g.deck)) g.deck[id] = shuffle(g, g.deck[id]);
   return g;
 }
 
@@ -69,10 +67,10 @@ export function targets(g, board) {
   return near.length ? near : open;
 }
 
-export function choose(g, board, bank, id) {
+export function choose(g, board, id) {
   if (g.phase !== "pick" || !targets(g, board).includes(id)) return false;
   g.pick = id;
-  g.q = g.deck ? g.deck[g.turn][g.run.length] : draw(g, bank, level(g, g.run.length), id);
+  g.q = draw(g, id);
   g.phase = "ask";
   return true;
 }
@@ -143,15 +141,15 @@ export function standings(g) {
   return g.players.map((p, id) => ({ ...p, id, n: count(g, id) })).sort((a, b) => b.n - a.n);
 }
 
-// ---- challenge links: #vs-<seed>-<score>-<name>, plain characters only
+// ---- challenge links: #go-<seed>-<score>-<name>, plain characters only
 
 export const cleanName = (s) => String(s).replace(/[^A-Za-z0-9]/g, "").slice(0, 12);
 
 export function challengeHash(seed, score, name) {
-  return `vs-${(seed >>> 0).toString(36)}-${score}-${cleanName(name) || "Friend"}`;
+  return `go-${(seed >>> 0).toString(36)}-${score}-${cleanName(name) || "Friend"}`;
 }
 export function readChallenge(hash) {
-  const m = /^#?vs-([0-9a-z]{1,7})-(\d{1,2})-([A-Za-z0-9]{1,12})$/.exec(hash || "");
+  const m = /^#?go-([0-9a-z]{1,7})-(\d{1,2})-([A-Za-z0-9]{1,12})$/.exec(hash || "");
   if (!m) return null;
   const score = Number(m[2]);
   return score > CHALLENGE_TURNS * MAX_RUN ? null : { seed: parseInt(m[1], 36) >>> 0, score, name: m[3] };

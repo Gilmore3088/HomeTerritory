@@ -8,18 +8,16 @@ import { QUESTIONS } from "./questions.js";
 // The page runs in a frame, so it can't read its own public address.
 const SHARE_URL = "https://claude.ai/artifact/EneBFZFShGpD4rcwYVmmRX";
 const SAVE = "territory-v2";
-const SPORT = { NFL: "NFL", CFB: "College football", NBA: "NBA", CBB: "College hoops", MLB: "Baseball", NHL: "Hockey", SOC: "Soccer", OTH: "Wild card" };
-const LEVEL = ["", "Warm-up", "Real fan", "Tough one"];
+const LEVEL = ["", "Real fan", "Die-hard", "Legend"];
 const YES = ["Too easy.", "Look at you.", "Show-off.", "Called it.", "Somebody watches ESPN.", "Okay, okay."];
 const NO = ["Bold. Wrong, but bold.", "Oof.", "The group chat will hear about this.", "So confident, too.", "Not even close.", "We don't have to talk about it."];
 
 const app = document.getElementById("app");
 const board = await fetch("data.json").then((r) => r.json());
-const bank = [...QUESTIONS, ...board.stateQuestions];
 const IDS = Object.keys(board.states);
 
 const saved = load();
-let g = saved.g?.v === 2 ? saved.g : null;
+let g = saved.g?.v === 3 ? saved.g : null;
 const me = { name: saved.name || "", names: saved.names || ["", ""], rounds: saved.rounds || 5, played: saved.played || {} };
 let versus = null;
 let screen = "home";
@@ -54,7 +52,7 @@ function sound(notes, type = "triangle") {
 function mapArt() {
   return `<svg viewBox="0 0 960 620" aria-hidden="true">${IDS.map((id, i) => `<path d="${board.states[id].path}" stroke="#0b4a5e" stroke-width="2" fill="${(i * 7) % 5 < 2 ? "#dfe9e4" : COLORS[(i * 5) % 4]}"/>`).join("")}</svg>`;
 }
-const RULE = "Answer right, take a state. Then bank it or go again. Miss, and you lose everything from that turn.";
+const RULE = "Pick a state and answer a question about its teams. Get it right and it's yours. Then bank it or go again. Miss, and you lose everything from that turn.";
 
 function home() {
   if (versus) {
@@ -62,7 +60,7 @@ function home() {
     return `<div class="home"><div class="in">${mapArt()}
       <h1 style="font-size:clamp(40px,12vw,64px)">${esc(versus.name)} took ${plural(versus.score)}. Beat that.</h1>
       <p class="lead">${RULE}</p>
-      <p class="soft">You get ${CHALLENGE_TURNS} turns and the same questions ${esc(versus.name)} got.</p>
+      <p class="soft">You get ${CHALLENGE_TURNS} turns on the same map, with the same questions waiting in each state.</p>
       ${done ? `<div class="box"><h2>You already played this one: ${plural(done.score)}</h2><button class="btn" data-a="result">See your result</button></div>`
         : `<div class="box"><input id="me" aria-label="Your name" placeholder="Your name" maxlength="12" value="${esc(me.name)}"><button class="btn" data-a="accept">Take the challenge</button></div>`}
       <button class="link" data-a="skip">Start something else</button></div></div>`;
@@ -78,7 +76,7 @@ function home() {
   return `<div class="home"><div class="in">${mapArt()}<h1>Territory</h1><p class="lead">${RULE}</p>
     ${g && g.phase !== "over" ? `<button class="btn gold" data-a="resume">Keep playing<small>Your game is still going</small></button>` : ""}
     <button class="btn" data-a="party">Play together<small>Pass one phone around, 2 to 6 people</small></button>
-    <div class="box"><h2 style="font-size:26px">Challenge friends by text</h2><p class="soft">Play ${CHALLENGE_TURNS} quick turns, then send your score. They get the same questions.</p>
+    <div class="box"><h2 style="font-size:26px">Challenge friends by text</h2><p class="soft">Play ${CHALLENGE_TURNS} quick turns, then send your score. Friends get the same map and questions.</p>
       <input id="me" aria-label="Your name" placeholder="Your name" maxlength="12" value="${esc(me.name)}"><button class="btn gold" data-a="solo">Play a challenge</button></div>
   </div></div>`;
 }
@@ -157,7 +155,7 @@ function tapMap(e) {
   take(id);
 }
 function take(id) {
-  if (choose(g, board, bank, id)) { sound([440]); changed(); }
+  if (choose(g, board, id)) { sound([440]); changed(); }
 }
 
 function dock() {
@@ -165,13 +163,13 @@ function dock() {
   const n = g.run.length;
   if (g.phase === "pick") {
     return `<h2>${g.challenge ? "Pick" : `${esc(p.name)}, pick`} ${n ? "your next state" : "a state"}</h2>
-      <p class="soft">${n ? `${plural(n)} on the line.` : count(g, current(g)) ? "Tap anything outlined in gold." : "Tap any state to start."}</p>`;
+      <p class="soft">${n ? `${plural(n)} on the line.` : count(g, current(g)) ? "Take one you know. The question will be about its teams." : "Start with one whose teams you know."}</p>`;
   }
   if (g.phase === "decide") {
     if (!canGoAgain(g)) return `<h2 class="good">Five for five!</h2><button class="btn gold" data-a="bank">Bank all 5 states</button>`;
     return `<h2>${esc(ui.line || "Got it.")} ${esc(board.states[g.pick].name)} is yours, for now.</h2>
       <div class="two"><button class="btn gold" data-a="bank">Bank it<small>Keep ${plural(n)}</small></button>
-      <button class="btn" data-a="again">Go again<small>Miss and lose ${n === 1 ? "it" : `all ${n}`}</small></button></div>`;
+      <button class="btn" data-a="again">Go again<small>Harder. Miss and lose ${n === 1 ? "it" : `all ${n}`}</small></button></div>`;
   }
   return `<p class="soft">${g.phase === "over" ? "Game over" : esc(board.states[g.pick]?.name || "")}</p>`;
 }
@@ -179,7 +177,7 @@ function dock() {
 function card() {
   const p = g.players[current(g)];
   if (g.phase === "ask") {
-    return `<div class="meta"><span>${esc(board.states[g.pick].name)}</span><span>${SPORT[g.q.s]} · ${LEVEL[g.q.d]}</span></div>
+    return `<div class="meta"><span>${esc(board.states[g.pick].name)}</span><span>${LEVEL[g.q.d]}</span></div>
       <div class="bar"><i id="t"></i></div><p class="q">${esc(g.q.text)}</p>
       <div class="opts">${g.q.opts.map((o, i) => `<button class="opt" data-a="ans" data-i="${i}">${esc(o)}</button>`).join("")}</div>
       ${g.run.length ? `<p class="soft">${plural(g.run.length)} on the line</p>` : ""}`;
@@ -218,7 +216,7 @@ function soloText(r) {
   const head = !vs ? `I took ${plural(r.score)} in Territory.` : r.score > r.vs.score ? `I took ${plural(r.score)} in Territory and beat ${vs} (${r.vs.score}).`
     : r.score === r.vs.score ? `${vs} and I both took ${plural(r.score)} in Territory.` : `I took ${plural(r.score)} in Territory. ${vs} took ${r.vs.score}.`;
   const top = vs && r.vs.score > r.score ? r.vs : r;
-  return `${head}\n${emoji(r.grid)}\nSame questions, your turn:\n${SHARE_URL}#${challengeHash(r.seed, top.score, top.name)}`;
+  return `${head}\n${emoji(r.grid)}\nSame map, same questions. Your turn:\n${SHARE_URL}#${challengeHash(r.seed, top.score, top.name)}`;
 }
 function soloEnd() {
   const r = me.played[g.seed];
@@ -279,7 +277,7 @@ function changed() {
   render();
 }
 function begin(opts) {
-  g = newGame({ bank, seed: (Math.random() * 2 ** 32) >>> 0, ...opts });
+  g = newGame({ bank: QUESTIONS, seed: (Math.random() * 2 ** 32) >>> 0, ...opts });
   screen = "game";
   ui = { key: "", start: 0, buzz: null, line: "", copied: false, text: "" };
 }
@@ -299,7 +297,7 @@ const act = {
   "party-go"() { begin({ names: me.names.map((n, i) => n.trim() || `Player ${i + 1}`), rounds: me.rounds }); changed(); },
   solo() { const name = myName(); begin({ names: [name], challenge: true }); versus = null; changed(); },
   accept() { const name = myName(); begin({ names: [name], challenge: true, seed: versus.seed }); g.vs = versus; versus = null; changed(); },
-  result() { const r = me.played[versus.seed]; g = { ...newGame({ names: [r.name], bank, seed: r.seed, challenge: true }), phase: "over", turn: CHALLENGE_TURNS }; screen = "game"; versus = null; render(); },
+  result() { const r = me.played[versus.seed]; g = { ...newGame({ names: [r.name], bank: QUESTIONS, seed: r.seed, challenge: true }), phase: "over", turn: CHALLENGE_TURNS }; screen = "game"; versus = null; render(); },
   ans(i) { submit(i); },
   bank() { bankRun(g); sound([659, 880]); changed(); },
   again() { goAgain(g); sound([440, 554]); changed(); },

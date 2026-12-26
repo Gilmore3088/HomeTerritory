@@ -7,7 +7,6 @@ import atlas from "../data/us-states.ts";
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const { adjacency } = read("../data/adjacency.json");
 const { regions } = read("../data/regions.json");
-const { questions: bank } = read("../data/question-bank.json");
 
 const NAMES = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado",
@@ -40,25 +39,8 @@ for (const id of Object.keys(NAMES)) {
   };
 }
 
-// Only multiple-choice state questions work for timed head-to-head battles.
-const stateQuestions = [];
-for (const [st, list] of Object.entries(bank)) {
-  list.forEach((item, index) => {
-    if (item.f !== "mc") return;
-    stateQuestions.push({
-      id: `${st}-${index}`,
-      st,
-      s: item.sport,
-      d: item.t,
-      q: item.q,
-      a: item.a,
-      w: item.o.filter((option) => option !== item.a),
-    });
-  });
-}
-
 writeFileSync(
   new URL("../party/data.json", import.meta.url),
-  JSON.stringify({ viewBox: atlas.viewBox, states, regions, stateQuestions }),
+  JSON.stringify({ viewBox: atlas.viewBox, states, regions }),
 );
-console.log(`party/data.json: ${Object.keys(states).length} states, ${stateQuestions.length} state questions`);
+console.log(`party/data.json: ${Object.keys(states).length} states`);
